@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Casino Roulette - Full Version</title>
+<style>
+body {
+  font-family: 'Verdana', sans-serif;
+  text-align: center;
+  background: #004400;
+  color: white;
+  margin: 0;
+  padding: 0;
+}
+h1,h2,h3 { margin: 10px; }
+#wheelContainer {
+  position: relative;
+  width: 420px;
+  height: 420px;
+  margin: 20px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #222 0%, #000 70%);
+  box-shadow: 0 0 20px gold;
+}
+#wheel {
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  border: 10px solid gold;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.number {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: 0 0;
+  font-size: 14px;
+  font-weight: bold;
+  text-shadow: 0 0 5px #fff;
+}
+#ball {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  box-shadow: 0 0 5px yellow;
+}
+.pointer {
+  width: 0;
+  height: 0;
+  border-left:15px solid transparent;
+  border-right:15px solid transparent;
+  border-bottom:30px solid yellow;
+  margin:auto;
+}
+#table {
+  display: grid;
+  grid-template-columns: repeat(12,50px);
+  gap: 4px;
+  justify-content:center;
+  margin-top: 20px;
+}
+.cell {
+  width:50px;
+  height:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  font-weight:bold;
+  border-radius: 5px;
+  border: 2px solid gold;
+  box-shadow: 0 0 5px black;
+}
+.cell.red { background:red; }
+.cell.black { background:black; }
+.cell:hover { transform: scale(1.1); box-shadow:0 0 15px yellow; }
+#chips {
+  margin: 10px;
+}
+#chips button {
+  padding: 10px;
+  margin: 5px;
+  font-size: 16px;
+  border-radius:50%;
+  border:2px solid gold;
+  cursor:pointer;
+  box-shadow:0 0 10px white;
+  background: radial-gradient(circle, #fff 0%, #ccc 70%);
+}
+button#spinButton {
+  padding: 12px 25px;
+  font-size: 20px;
+  margin-top: 20px;
+  cursor:pointer;
+  background: gold;
+  color: black;
+  border:none;
+  border-radius: 8px;
+  box-shadow: 0 0 15px yellow;
+}
+#result { margin-top: 20px; font-size:18px; font-weight:bold; text-shadow: 0 0 5px black;}
+#history { margin-top: 20px; font-size: 16px; }
+#history span { margin:2px; font-weight:bold; }
+.redHistory { color:red; }
+.blackHistory { color:black; }
+.greenHistory { color:lime; }
+</style>
+</head>
+<body>
+
+<h1>🎰 Casino Roulette</h1>
+<h2>Balance: $<span id="balance">1000</span></h2>
+
+<div class="pointer"></div>
+<div id="wheelContainer">
+  <div id="wheel"></div>
+  <div id="ball"></div>
+</div>
+
+<h2>Select Chip</h2>
+<div id="chips">
+  <button onclick="selectChip(10)">$10</button>
+  <button onclick="selectChip(50)">$50</button>
+  <button onclick="selectChip(100)">$100</button>
+</div>
+
+<h2>Bet Table</h2>
+<div id="table"></div>
+
+<h3>Special Bets</h3>
+<button onclick="placeSpecialBet('red')">Red</button>
+<button onclick="placeSpecialBet('black')">Black</button>
+<button onclick="placeSpecialBet('even')">Even</button>
+<button onclick="placeSpecialBet('odd')">Odd</button>
+<button onclick="placeSpecialBet('low')">1-18</button>
+<button onclick="placeSpecialBet('high')">19-36</button>
+
+<button id="spinButton" onclick="spin()">SPIN</button>
+
+<h2 id="result"></h2>
+
+<h3>Spin History</h3>
+<div id="history"></div>
+
+<script>
+const wheel=document.getElementById("wheel");
+const ball=document.getElementById("ball");
+const table=document.getElementById("table");
+const result=document.getElementById("result");
+const balanceText=document.getElementById("balance");
+const historyDiv=document.getElementById("history");
+
+let balance=1000;
+let selectedChip=10;
+let bets={numbers:{}, red:0, black:0, even:0, odd:0, low:0, high:0};
+let spinning=false;
+
+const wheelOrder=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const redNumbers=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+const deg=360/wheelOrder.length;
+
+// Draw wheel numbers
+wheelOrder.forEach((n,i)=>{
+  const d=document.createElement("div");
+  d.className="number";
+  d.innerText=n;
+  let angle=i*deg;
+  d.style.transform=`rotate(${angle}deg) translate(180px) rotate(${-angle}deg)`;
+  d.style.color = n===0?"lime":redNumbers.includes(n)?"red":"black";
+  wheel.appendChild(d);
+});
+
+// Draw table numbers
+for(let i=1;i<=36;i++){
+  const cell=document.createElement("div");
+  cell.className="cell";
+  cell.innerText=i;
+  cell.classList.add(redNumbers.includes(i)?"red":"black");
+  cell.onclick=()=>placeNumberBet(i);
+  table.appendChild(cell);
+}
+
+function selectChip(v){ selectedChip=v; }
+
+function placeNumberBet(n){
+  if(spinning) return;
+  if(balance<selectedChip){ result.innerText="Not enough balance"; return; }
+  balance -= selectedChip;
+  balanceText.innerText = balance;
+  bets.numbers[n] = (bets.numbers[n]||0)+selectedChip;
+  result.innerText=`Bet $${selectedChip} on ${n}`;
+}
+
+function placeSpecialBet(type){
+  if(spinning) return;
+  if(balance<selectedChip){ result.innerText="Not enough balance"; return; }
+  balance -= selectedChip;
+  balanceText.innerText = balance;
+  bets[type] += selectedChip;
+  result.innerText=`Bet $${selectedChip} on ${type}`;
+}
+
+// Ball physics
+let ballAngle=0, ballSpeed=0, ballRadius=180, friction=0.995;
+
+function spin(){
+  if(spinning) return;
+  spinning=true;
+  const winIndex=Math.floor(Math.random()*wheelOrder.length);
+  const winNumber=wheelOrder[winIndex];
+  let rotation=3600-winIndex*deg;
+  wheel.style.transition="transform 5s ease-out";
+  wheel.style.transform=`rotate(${rotation}deg)`;
+  ballAngle=0; ballSpeed=0.4; ballRadius=180;
+  animateBall(winNumber);
+}
+
+function animateBall(winNumber){
+  ballAngle+=ballSpeed;
+  ballSpeed*=friction;
+  if(ballSpeed<0.15 && ballRadius>30) ballRadius-=0.5;
+  const x=Math.cos(ballAngle)*ballRadius+210;
+  const y=Math.sin(ballAngle)*ballRadius+210;
+  ball.style.transform=`translate(${x}px,${y}px)`;
+  if(ballSpeed>0.01) requestAnimationFrame(()=>animateBall(winNumber));
+  else finishSpin(winNumber);
+}
+
+function finishSpin(winNumber){
+  let payout=0;
+
+  // Straight numbers
+  if(bets.numbers[winNumber]) payout += bets.numbers[winNumber]*35;
+
+  // Red/Black
+  if(redNumbers.includes(winNumber)) payout += bets.red*2;
+  else if(winNumber!==0) payout += bets.black*2;
+
+  // Even/Odd
+  if(winNumber!==0){
+    payout += (winNumber%2===0?bets.even:0)*2;
+    payout += (winNumber%2===1?bets.odd:0)*2;
+  }
+
+  // Low/High
+  if(winNumber>=1 && winNumber<=18) payout += bets.low*2;
+  else if(winNumber>=19 && winNumber<=36) payout += bets.high*2;
+
+  balance += payout;
+  balanceText.innerText = balance;
+  result.innerText=`Winning number: ${winNumber}` + (payout>0?` 🎉 You win $${payout}`:" You lose");
+
+  // Update history
+  const span = document.createElement("span");
+  span.innerText=winNumber;
+  if(winNumber===0) span.className='greenHistory';
+  else if(redNumbers.includes(winNumber)) span.className='redHistory';
+  else span.className='blackHistory';
+  historyDiv.appendChild(span);
+
+  // Reset bets
+  bets={numbers:{}, red:0, black:0, even:0, odd:0, low:0, high:0};
+  spinning=false;
+  ball.style.transform="translate(-50%,-50%)";
+}
+</script>
+
+</body>
+</html>
